@@ -21,7 +21,9 @@ Limitations (documented in docs/production-readiness.md):
     "=HYPERLINK(...)" is stored as text, never evaluated as a formula.
 """
 import json
+import logging
 import threading
+import time
 from dataclasses import fields
 
 from ...core.errors import ConflictError, NotFoundError, StorageError, TransientStorageError
@@ -65,11 +67,22 @@ def _is_transient(exc):
     return name in ("ConnectionError", "Timeout", "ReadTimeout", "ConnectTimeout", "TransportError")
 
 
+log = logging.getLogger("leadflow.sheets")
+
+
 class GoogleSheetsRepository:
-    def __init__(self, enquiries_ws, events_ws):
-        """Construct from two gspread-like worksheet objects (see from_env)."""
+    def __init__(self, enquiries_ws, events_ws, read_retries=5, read_backoff_seconds=2.0, sleep=time.sleep):
+        """Construct from two gspread-like worksheet objects (see from_settings).
+
+        Reads are retried here on quota/5xx errors because they are always
+        safe to repeat; writes are retried by the engine's RetryPolicy
+        because only the engine knows the write is idempotent.
+        """
         self.ws = enquiries_ws
         self.events_ws = events_ws
+        self.read_retries = read_retries
+        self.read_backoff = read_backoff_seconds
+        self._sleep = sleep
         self._lock = threading.RLock()
         self._ensure_header(self.ws, ENQUIRY_COLUMNS)
         self._ensure_header(self.events_ws, EVENT_COLUMNS)
@@ -104,15 +117,29 @@ class GoogleSheetsRepository:
                 raise TransientStorageError(f"google sheets: {exc}") from exc
             raise StorageError(f"google sheets: {exc}") from exc
 
+    def _read(self, ws):
+        """get_all_values with bounded retry on transient errors (reads are idempotent)."""
+        attempt = 0
+        while True:
+            try:
+                return self._call(ws.get_all_values)
+            except TransientStorageError as exc:
+                attempt += 1
+                if attempt > self.read_retries:
+                    raise
+                delay = min(self.read_backoff * (2 ** (attempt - 1)), 30)
+                log.warning("sheets read failed (%s); retry %d/%d in %.1fs", exc, attempt, self.read_retries, delay)
+                self._sleep(delay)
+
     def _ensure_header(self, ws, columns):
-        values = self._call(ws.get_all_values)
+        values = self._read(ws)
         if not values:
             self._call(ws.append_rows, [columns], value_input_option="RAW")
         elif values[0][:len(columns)] != columns:
             raise StorageError(f"worksheet header does not match expected columns {columns}")
 
     def _enquiry_rows(self):
-        values = self._call(self.ws.get_all_values)
+        values = self._read(self.ws)
         out = []
         for idx, row in enumerate(values[1:], start=2):
             row = list(row) + [""] * (len(ENQUIRY_COLUMNS) - len(row))
@@ -121,7 +148,7 @@ class GoogleSheetsRepository:
         return out
 
     def _event_ids(self):
-        values = self._call(self.events_ws.get_all_values)
+        values = self._read(self.events_ws)
         return {row[0] for row in values[1:] if row}
 
     def _append_events(self, events):
@@ -192,7 +219,7 @@ class GoogleSheetsRepository:
 
     def events(self, enquiry_id):
         with self._lock:
-            values = self._call(self.events_ws.get_all_values)
+            values = self._read(self.events_ws)
         out = []
         for row in values[1:]:
             if row and len(row) >= 6 and row[1] == enquiry_id:

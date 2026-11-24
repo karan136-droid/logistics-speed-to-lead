@@ -155,7 +155,7 @@ All are optional; defaults give a local SQLite setup. See [`.env.example`](.env.
 | Clock | System UTC clock | Tests and the scenario runner inject `FixedClock` to make SLA timing deterministic. |
 | Failure injection | Off | `SIMULATE_WRITE_FAILURES=N` or `FaultInjectingRepository` in tests. |
 
-The Google Sheets adapter is covered by tests against a fake worksheet (`tests/test_google_sheets_adapter.py`), including 429 retry, partial writes, permission errors and formula-injection safety. It has **not** been run against a live Google account in this submission because no credentials were provided.
+The Google Sheets adapter is covered by tests against a fake worksheet (`tests/test_google_sheets_adapter.py`), including 429 retry, partial writes, permission errors and formula-injection safety. To verify against a real sheet, run `python3 scripts/sheets_live_check.py` with the two variables set; it runs the scenarios against the live sheet and writes `docs/sheets-live-evidence.md`.
 
 ---
 
