@@ -1,0 +1,78 @@
+{
+  "version": "2026-11-24.1",
+  "intake": {
+    "required_fields": ["contact_name", "email", "message"],
+    "min_message_length": 20,
+    "max_field_lengths": {
+      "contact_name": 120,
+      "email": 254,
+      "phone": 32,
+      "company": 160,
+      "subject": 200,
+      "message": 5000,
+      "origin": 120,
+      "destination": 120
+    },
+    "duplicate_window_hours": 72
+  },
+  "services": [
+    {
+      "id": "customs",
+      "label": "Customs clearance",
+      "keywords": ["customs", "clearance", "duty", "duties", "tariff", "hs code", "import permit", "export declaration", "bonded"],
+      "sla_minutes": 60
+    },
+    {
+      "id": "freight",
+      "label": "Freight forwarding",
+      "keywords": ["freight", "container", "fcl", "lcl", "air cargo", "sea freight", "ocean", "forwarding", "consolidation"],
+      "sla_minutes": 120
+    },
+    {
+      "id": "warehousing",
+      "label": "Warehousing",
+      "keywords": ["warehouse", "warehousing", "storage", "pallet", "pallets", "fulfilment", "fulfillment", "inventory", "pick and pack"],
+      "sla_minutes": 240
+    },
+    {
+      "id": "transportation",
+      "label": "Transportation",
+      "keywords": ["truck", "trucking", "haulage", "delivery", "last mile", "ftl", "ltl", "road transport", "distribution"],
+      "sla_minutes": 120
+    },
+    {
+      "id": "general",
+      "label": "General enquiry",
+      "keywords": [],
+      "sla_minutes": 240
+    }
+  ],
+  "fallback_service": "general",
+  "owners": [
+    { "id": "customs-desk",        "display_name": "Customs Desk",            "email": "customs-desk@example.test",        "active": true },
+    { "id": "freight-desk",        "display_name": "Freight Desk",            "email": "freight-desk@example.test",        "active": true },
+    { "id": "freight-air-desk",    "display_name": "Air Freight Desk",        "email": "air-freight-desk@example.test",    "active": true },
+    { "id": "warehousing-desk",    "display_name": "Warehousing Desk",        "email": "warehousing-desk@example.test",    "active": true },
+    { "id": "transport-desk",      "display_name": "Transport Desk",          "email": "transport-desk@example.test",      "active": true },
+    { "id": "sales-triage",        "display_name": "Sales Triage",            "email": "sales-triage@example.test",        "active": true },
+    { "id": "customs-desk-backup", "display_name": "Customs Desk (Backup)",   "email": "customs-backup@example.test",      "active": true },
+    { "id": "former-owner",        "display_name": "Inactive Owner Example",  "email": "inactive@example.test",            "active": false }
+  ],
+  "routing_rules": [
+    { "id": "customs-all",        "when": { "service": "customs" },                                        "assign_to": "customs-desk" },
+    { "id": "freight-air",        "when": { "service": "freight", "keywords_any": ["air", "airport", "awb"] }, "assign_to": "freight-air-desk" },
+    { "id": "freight-other",      "when": { "service": "freight" },                                        "assign_to": "freight-desk" },
+    { "id": "warehousing-all",    "when": { "service": "warehousing" },                                    "assign_to": "warehousing-desk" },
+    { "id": "transport-all",      "when": { "service": "transportation" },                                 "assign_to": "transport-desk" },
+    { "id": "general-to-triage",  "when": { "service": "general" },                                        "assign_to": "sales-triage" }
+  ],
+  "default_owner": "sales-triage",
+  "sla": {
+    "default_minutes": 240,
+    "warning_ratio": 0.75
+  },
+  "notifications": {
+    "notify_owner_on_assignment": true,
+    "notify_on_sla_breach": true
+  }
+}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Logistics enquiry</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Logistics enquiry</h1>
+    <nav><a href="/">Enquiry form</a><a href="/ops">Operations</a></nav>
+  </header>
+
+  <main class="wrap narrow">
+    <p class="muted">Sample website form. It posts to <code>POST /api/enquiries</code>, the same endpoint any other system can call.</p>
+
+    <div id="result" aria-live="polite"></div>
+
+    <form id="enquiry-form" class="card" novalidate>
+      <div class="grid">
+        <div data-field="contact_name">
+          <label for="contact_name">Contact name <span class="req">*</span></label>
+          <input id="contact_name" name="contact_name" autocomplete="name">
+        </div>
+        <div data-field="email">
+          <label for="email">Email <span class="req">*</span></label>
+          <input id="email" name="email" type="email" autocomplete="email">
+        </div>
+        <div data-field="phone">
+          <label for="phone">Phone</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel">
+        </div>
+        <div data-field="company">
+          <label for="company">Company</label>
+          <input id="company" name="company" autocomplete="organization">
+        </div>
+        <div data-field="service_requested" class="full">
+          <label for="service_requested">Service needed</label>
+          <select id="service_requested" name="service_requested">
+            <option value="">Not sure (we will classify it)</option>
+          </select>
+        </div>
+        <div data-field="origin">
+          <label for="origin">Origin</label>
+          <input id="origin" name="origin" placeholder="City or country">
+        </div>
+        <div data-field="destination">
+          <label for="destination">Destination</label>
+          <input id="destination" name="destination" placeholder="City or country">
+        </div>
+        <div data-field="subject" class="full">
+          <label for="subject">Subject</label>
+          <input id="subject" name="subject">
+        </div>
+        <div data-field="message" class="full">
+          <label for="message">How can we help? <span class="req">*</span></label>
+          <textarea id="message" name="message" placeholder="Goods, volumes, route, timing..."></textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button type="submit" id="submit-btn">Send enquiry</button>
+        <button type="button" class="secondary" id="new-btn">Start a new enquiry</button>
+        <span class="muted small">Fields marked * are required.</span>
+      </div>
+    </form>
+  </main>
+  <script src="/static/form.js"></script>
+</body>
+</html>

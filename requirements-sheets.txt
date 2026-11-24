@@ -1,0 +1,3 @@
+# Optional: only needed when STORAGE_BACKEND=google_sheets.
+# The default SQLite setup has NO third-party dependencies.
+gspread>=6.0,<7.0

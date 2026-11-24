@@ -1,0 +1,14 @@
+# local data and secrets
+data/
+.env
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+service-account*.json
+credentials*.json
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/

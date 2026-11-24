@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#44506a"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#9aa6bd;stroke-width:1.2;rx:8}
+      .core{fill:#eef3fc;stroke:#1f5fbf;stroke-width:1.6}
+      .step{fill:#fff;stroke:#1f5fbf;stroke-width:1.2}
+      .adapter{fill:#f3f8f1;stroke:#4f8a4a;stroke-width:1.2}
+      .cfg{fill:#fff8e6;stroke:#c8962b;stroke-width:1.2}
+      .t{font-weight:700;font-size:14px;fill:#1d2433}
+      .s{fill:#5d6677;font-size:12px}
+      .l{stroke:#44506a;stroke-width:1.4;fill:none;marker-end:url(#a)}
+      .d{stroke:#44506a;stroke-width:1.2;fill:none;stroke-dasharray:5 4;marker-end:url(#a)}
+      .h{font-size:20px;font-weight:700;fill:#1d2433}
+      .lane{font-size:12px;font-weight:700;fill:#5d6677;letter-spacing:.06em}
+    </style>
+  </defs>
+
+  <text x="24" y="36" class="h">Logistics enquiry and speed-to-lead: architecture and data flow</text>
+  <text x="24" y="58" class="s">Ports-and-adapters design: the workflow core has no I/O and no third-party imports; interfaces, storage and notifications plug in around it.</text>
+
+  <!-- lanes -->
+  <text x="24" y="96" class="lane">INTERFACES</text>
+  <text x="300" y="96" class="lane">WORKFLOW CORE  (leadflow/core, portable)</text>
+  <text x="948" y="96" class="lane">ADAPTERS</text>
+
+  <!-- interfaces -->
+  <rect x="24" y="110" width="220" height="64" class="box"/>
+  <text x="38" y="135" class="t">Website intake form</text>
+  <text x="38" y="155" class="s">GET /  (idempotency key per fill)</text>
+
+  <rect x="24" y="190" width="220" height="64" class="box"/>
+  <text x="38" y="215" class="t">Other systems / API</text>
+  <text x="38" y="235" class="s">POST /api/enquiries (JSON or form)</text>
+
+  <rect x="24" y="300" width="220" height="84" class="box"/>
+  <text x="38" y="325" class="t">Operations dashboard</text>
+  <text x="38" y="345" class="s">GET /ops: new, assigned,</text>
+  <text x="38" y="362" class="s">overdue, completed queues</text>
+
+  <rect x="24" y="420" width="220" height="74" class="box"/>
+  <text x="38" y="445" class="t">HTTP layer</text>
+  <text x="38" y="465" class="s">web/server.py (stdlib) maps</text>
+  <text x="38" y="481" class="s">outcomes to 201/200/422/409/503</text>
+
+  <rect x="24" y="520" width="220" height="64" class="box"/>
+  <text x="38" y="545" class="t">SLA sweeper</text>
+  <text x="38" y="565" class="s">background thread or cron</text>
+
+  <!-- core container -->
+  <rect x="290" y="110" width="620" height="520" rx="12" class="core"/>
+
+  <!-- intake pipeline -->
+  <text x="310" y="138" class="t">submit(payload, source, idempotency_key)</text>
+  <g>
+    <rect x="310" y="152" width="105" height="58" rx="8" class="step"/>
+    <text x="322" y="176" class="t" font-size="13">Validate</text>
+    <text x="322" y="195" class="s">+ normalise</text>
+
+    <rect x="432" y="152" width="105" height="58" rx="8" class="step"/>
+    <text x="444" y="176" class="t" font-size="13">Dedupe</text>
+    <text x="444" y="195" class="s">key / content</text>
+
+    <rect x="554" y="152" width="105" height="58" rx="8" class="step"/>
+    <text x="566" y="176" class="t" font-size="13">Classify</text>
+    <text x="566" y="195" class="s">form / keywords</text>
+
+    <rect x="676" y="152" width="100" height="58" rx="8" class="step"/>
+    <text x="688" y="176" class="t" font-size="13">Store</text>
+    <text x="688" y="195" class="s">status new</text>
+
+    <rect x="793" y="152" width="100" height="58" rx="8" class="step"/>
+    <text x="805" y="176" class="t" font-size="13">Assign</text>
+    <text x="805" y="195" class="s">first rule match</text>
+  </g>
+  <path d="M415 181 H430" class="l"/><path d="M537 181 H552" class="l"/><path d="M659 181 H674" class="l"/><path d="M776 181 H791" class="l"/>
+
+  <text x="322" y="236" class="s">invalid: 422 + next_action, nothing stored</text>
+  <text x="444" y="252" class="s">duplicate: 200, original id, audited</text>
+  <text x="676" y="236" class="s">Store fails after retries: 503</text>
+  <text x="676" y="252" class="s">Assign fails: stays new</text>
+
+  <rect x="676" y="270" width="217" height="50" rx="8" class="step"/>
+  <text x="688" y="292" class="t" font-size="13">Notify owner (internal)</text>
+  <text x="688" y="310" class="s">sent / failed recorded, retryable</text>
+  <path d="M872 210 V268" class="l"/>
+
+  <!-- operator actions -->
+  <text x="310" y="356" class="t">Operator actions (actor + time on every change)</text>
+  <rect x="310" y="368" width="180" height="50" rx="8" class="step"/>
+  <text x="322" y="390" class="t" font-size="13">start_review</text>
+  <text x="322" y="408" class="s">assigned to in_review</text>
+  <rect x="505" y="368" width="190" height="50" rx="8" class="step"/>
+  <text x="517" y="390" class="t" font-size="13">record_response</text>
+  <text x="517" y="408" class="s">sets time to first response</text>
+  <rect x="710" y="368" width="183" height="50" rx="8" class="step"/>
+  <text x="722" y="390" class="t" font-size="13">reassign</text>
+  <text x="722" y="408" class="s">reason required, audited</text>
+
+  <!-- SLA -->
+  <rect x="310" y="436" width="583" height="72" rx="8" class="step"/>
+  <text x="322" y="459" class="t" font-size="13">SLA: due = received_at + service SLA (minutes)</text>
+  <text x="322" y="479" class="s">States: on_track, at_risk (warning ratio), overdue (open and past due), met or breached once answered.</text><text x="322" y="497" class="s">sweep_sla flags each breach once and sends an internal escalation to the owner.</text>
+
+  <!-- state line -->
+  <text x="310" y="530" class="t">Enquiry status</text>
+  <g font-size="12">
+    <rect x="310" y="542" width="78" height="30" rx="15" class="box"/><text x="332" y="562">new</text>
+    <rect x="410" y="542" width="96" height="30" rx="15" class="box"/><text x="425" y="562">assigned</text>
+    <rect x="528" y="542" width="96" height="30" rx="15" class="box"/><text x="542" y="562">in_review</text>
+    <rect x="646" y="542" width="110" height="30" rx="15" class="box"/><text x="660" y="562">responded</text>
+  </g>
+  <path d="M388 557 H408" class="l"/><path d="M506 557 H526" class="l"/><path d="M624 557 H644" class="l"/>
+  <path d="M458 572 C 458 598, 560 598, 560 574" class="d"/>
+  <text x="462" y="608" class="s">reassign returns to assigned; overdue is derived, never a stored status</text>
+
+  <!-- ports -->
+  <rect x="925" y="152" width="20" height="160" fill="#1f5fbf" rx="3"/>
+  <text x="939" y="300" fill="#fff" font-size="11" transform="rotate(-90 939 300)">EnquiryRepository port</text>
+  <rect x="925" y="400" width="20" height="100" fill="#1f5fbf" rx="3"/>
+  <text x="939" y="488" fill="#fff" font-size="11" transform="rotate(-90 939 488)">Notifier port</text>
+
+  <!-- adapters -->
+  <rect x="960" y="110" width="216" height="76" rx="8" class="adapter"/>
+  <text x="974" y="134" class="t">SQLite (default)</text>
+  <text x="974" y="153" class="s">enquiries + events tables, one</text>
+  <text x="974" y="169" class="s">transaction per write, unique key</text>
+  <rect x="960" y="196" width="216" height="76" rx="8" class="adapter"/>
+  <text x="974" y="220" class="t">Google Sheets (optional)</text>
+  <text x="974" y="239" class="s">enquiries + events worksheets,</text>
+  <text x="974" y="255" class="s">RAW writes, idempotent by id</text>
+  <rect x="960" y="282" width="216" height="56" rx="8" class="adapter"/>
+  <text x="974" y="306" class="t">In-memory / fault injection</text>
+  <text x="974" y="324" class="s">tests, demos of failed writes</text>
+
+  <rect x="960" y="388" width="216" height="56" rx="8" class="adapter"/>
+  <text x="974" y="412" class="t">Outbox file (default)</text>
+  <text x="974" y="430" class="s">data/notifications.jsonl</text>
+  <rect x="960" y="454" width="216" height="56" rx="8" class="adapter"/>
+  <text x="974" y="478" class="t">Team chat webhook</text>
+  <text x="974" y="496" class="s">internal only, never customers</text>
+
+  <!-- arrows interfaces to http to core -->
+  <path d="M244 142 C 262 142, 262 440, 24 440" class="d" opacity="0"/>
+  <path d="M244 142 H262 V440 H247" class="l"/>
+  <path d="M244 222 H262" stroke="#44506a" stroke-width="1.4"/>
+  <path d="M244 342 H262" stroke="#44506a" stroke-width="1.4"/>
+  <path d="M244 470 H288" class="l"/>
+  <path d="M244 552 H288" class="l"/>
+  <text x="250" y="462" class="s">calls</text>
+
+  <path d="M910 232 H923" class="l"/>
+  <path d="M910 450 H923" class="l"/>
+  <path d="M945 148 H958" class="l"/><path d="M945 234 H958" class="l"/><path d="M945 310 H958" class="l"/>
+  <path d="M945 416 H958" class="l"/><path d="M945 482 H958" class="l"/>
+
+  <!-- retry note -->
+  <rect x="960" y="530" width="216" height="100" rx="8" class="box"/>
+  <text x="974" y="554" class="t">Safe retry</text>
+  <text x="974" y="574" class="s">Transient errors retried with</text>
+  <text x="974" y="590" class="s">backoff. Writes are idempotent by</text>
+  <text x="974" y="606" class="s">enquiry id / version + event id,</text>
+  <text x="974" y="622" class="s">so retries never duplicate.</text>
+
+  <!-- config -->
+  <rect x="290" y="656" width="620" height="88" rx="10" class="cfg"/>
+  <text x="306" y="682" class="t">config/rules.json (no code change needed)</text>
+  <text x="306" y="704" class="s">services + keywords + SLA minutes · owners (active flag) · ordered routing rules (service, keywords_any,</text>
+  <text x="306" y="721" class="s">origin_contains, destination_contains) · default owner · required fields · duplicate window · notifications.</text>
+  <text x="306" y="737" class="s">Validated at start-up; each enquiry records the config version it was routed with.</text>
+  <path d="M600 656 V632" class="l"/>
+
+  <rect x="24" y="656" width="240" height="88" rx="10" class="cfg"/>
+  <text x="38" y="682" class="t">.env (settings.py)</text>
+  <text x="38" y="704" class="s">chooses adapters, paths, token,</text>
+  <text x="38" y="721" class="s">retry attempts, sweep interval.</text>
+  <text x="38" y="737" class="s">Secrets only here, never in git.</text>
+
+  <text x="24" y="790" class="s">Data flow: New enquiry → Validation → Service classification → Owner assignment → Internal review → Response recorded → SLA tracked. Every step appends to the events audit log.</text>
+</svg>

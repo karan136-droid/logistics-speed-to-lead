@@ -1,0 +1,10 @@
+{
+  "contact_name": "Sample Contact A",
+  "email": "contact.a@importer.example.test",
+  "phone": "+1 555 010 0001",
+  "company": "Example Importer Ltd",
+  "subject": "Customs clearance for inbound machinery",
+  "message": "We need customs clearance and duty calculation for two crates of industrial machinery arriving next week. Please advise on the HS code and documents required.",
+  "origin": "Port A",
+  "destination": "Inland City B"
+}

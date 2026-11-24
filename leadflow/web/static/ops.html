@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enquiry operations</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Enquiry operations</h1>
+    <nav><a href="/">Enquiry form</a><a href="/ops">Operations</a></nav>
+  </header>
+
+  <main class="wrap">
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" data-view="new" aria-selected="false">New <span class="count" data-count="new">0</span></button>
+      <button class="tab" role="tab" data-view="assigned" aria-selected="true">Assigned <span class="count" data-count="assigned">0</span></button>
+      <button class="tab overdue" role="tab" data-view="overdue" aria-selected="false">Overdue <span class="count" data-count="overdue">0</span></button>
+      <button class="tab" role="tab" data-view="completed" aria-selected="false">Completed <span class="count" data-count="completed">0</span></button>
+      <button class="tab" role="tab" data-view="all" aria-selected="false">All <span class="count" data-count="all">0</span></button>
+    </div>
+
+    <div class="toolbar">
+      <div class="actor">
+        <label for="actor">Your name (recorded on every change)</label>
+        <input id="actor" placeholder="e.g. Ops Analyst" maxlength="80">
+      </div>
+      <button class="secondary" id="refresh-btn" type="button">Refresh</button>
+      <button class="secondary" id="sweep-btn" type="button">Run SLA check now</button>
+      <span class="muted small" id="last-updated"></span>
+    </div>
+
+    <div class="layout">
+      <section aria-label="Enquiries"><div class="list" id="list"></div></section>
+      <aside class="detail card" id="detail" aria-live="polite">
+        <p class="muted">Select an enquiry to see its details, SLA and history.</p>
+      </aside>
+    </div>
+  </main>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/ops.js"></script>
+</body>
+</html>
