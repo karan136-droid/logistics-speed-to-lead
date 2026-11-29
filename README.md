@@ -12,6 +12,8 @@ New enquiry → Validation → Service classification → Owner assignment → I
 - **Honest status**: every response reports each workflow step as `ok`, `failed` or `skipped`. A failed step is never shown as successful.
 - **Synthetic data only** (`*.example.test` addresses, "Sample Contact A", "Example Importer Ltd").
 
+**Live demo (no install): https://karan136-droid.github.io/logistics-speed-to-lead/** — the real Python workflow runs in your browser (see [section 1.1](#11-live-browser-demo)).
+
 | | |
 |---|---|
 | Architecture and data flow (one page) | [docs/architecture.png](docs/architecture.png) ([SVG](docs/architecture.svg), [notes](docs/architecture.md)) |
@@ -32,8 +34,8 @@ New enquiry → Validation → Service classification → Owner assignment → I
 Requirements: **Python 3.10 or newer**. Nothing to install.
 
 ```bash
-git clone <repository-url> Totem-assignment-Karan
-cd Totem-assignment-Karan
+git clone https://github.com/karan136-droid/logistics-speed-to-lead.git
+cd logistics-speed-to-lead
 
 python3 -m leadflow check-config      # validates config/rules.json and prints the routing table
 python3 -m unittest discover -s tests -t .   # 70 tests, about 5 seconds
@@ -51,6 +53,17 @@ Open:
 On Windows use `py` instead of `python3`. To start again from an empty database, stop the server and delete the `data/` folder.
 
 Optional: `cp .env.example .env` to change port, storage, notifier or token. Defaults work without a `.env`.
+
+### 1.1 Live browser demo
+
+https://karan136-droid.github.io/logistics-speed-to-lead/ is a static GitHub Pages site built by `scripts/build_site.py` and deployed by `.github/workflows/ci-pages.yml` on every push to `main` (after the tests pass).
+
+- It serves the same form and dashboard, and runs the **unmodified `leadflow` package** in the browser with [Pyodide](https://pyodide.org) (CPython compiled to WebAssembly). The pages' `/api/...` calls are answered by `leadflow.web.api.handle`, the same function the Python server uses.
+- Adapters differ only: in-memory storage saved to the visitor's `localStorage`, and a recording notifier (shown under **Internal notifications**). Each visitor has a private sandbox; nothing is sent anywhere.
+- A demo bar adds **Clock +30 min / +2 h** (fast-forward to see SLA breaches), **Load sample data** (covers all six scenarios) and **Reset demo**.
+- Build locally: `python3 scripts/build_site.py` then `python3 -m http.server -d site 8080` (loads Pyodide from the jsDelivr CDN; CI self-hosts it with `--pyodide`).
+
+The demo is for showing the workflow. The deployable service is the Python server above (SQLite or Google Sheets).
 
 ---
 
@@ -243,6 +256,10 @@ leadflow/core/                 portable workflow engine (no I/O, stdlib only)
 leadflow/adapters/storage/     sqlite.py (default), google_sheets.py (optional), memory.py, fault_injection.py
 leadflow/adapters/notify/      outbox.py (default), webhook.py, memory.py
 leadflow/web/                  server.py (stdlib HTTP) + static/ (form, dashboard; no build step)
+leadflow/web/api.py            transport-independent JSON API (used by server and browser demo)
+demo/                          browser demo runtime (Pyodide glue + demo bar)
+scripts/build_site.py          builds the GitHub Pages demo into site/
+.github/workflows/ci-pages.yml CI (tests on Python 3.10 and 3.12) + Pages deploy
 leadflow/settings.py           env vars → adapter wiring (composition root)
 leadflow/__main__.py           CLI: serve | check-config | sweep | seed-demo
 scripts/run_scenarios.py       six-scenario evidence run → docs/test-evidence.md

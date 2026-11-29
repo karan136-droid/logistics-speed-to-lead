@@ -9,6 +9,8 @@
 | [gspread](https://github.com/burnash/gspread) >= 6 | Google Sheets storage adapter | MIT | **optional**, only with `STORAGE_BACKEND=google_sheets` (`requirements-sheets.txt`) |
 | google-auth and requests (installed by gspread) | Sheets authentication and HTTP | Apache 2.0 | optional, transitive |
 
+| [Pyodide](https://pyodide.org) 0.27.2 | runs the Python workflow in the browser for the GitHub Pages demo only | MPL-2.0 | demo site only (fetched at build time in CI, not committed) |
+
 The web UI uses no external CSS or JavaScript libraries, fonts or CDNs. Mermaid in `docs/architecture.md` is rendered by GitHub's viewer and is not part of the application.
 
 ## Development and documentation tools (not shipped)

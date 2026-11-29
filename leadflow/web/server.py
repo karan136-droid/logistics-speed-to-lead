@@ -1,41 +1,24 @@
-"""HTTP interface: JSON API + static intake form and operations dashboard.
+"""HTTP interface: serves the JSON API (see api.py) plus the static intake
+form and operations dashboard.
 
 Standard library only (http.server), so the project runs after a clean clone
-with no installs. The interface is a thin layer: it parses requests, calls
-the engine and maps outcomes to HTTP status codes. No business rules here.
-
-Status codes are honest:
-  201 created          enquiry stored (see `steps` for each workflow step)
-  200 duplicate        nothing new stored; returns the original enquiry id
-  422 rejected         validation failed; `problems[].next_action` says what to do
-  503 not stored       storage failed after retries; safe to resubmit
+with no installs. This layer only does HTTP concerns: body parsing, the
+optional ops token, static files and security headers.
 """
 import hmac
 import json
 import logging
 import mimetypes
 import os
-import re
 import threading
-from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from ..core.errors import (ActionValidationError, ConflictError, InvalidTransitionError, NotFoundError,
-                           StorageError)
+from .api import PUBLIC_API, ApiError, handle
 
 log = logging.getLogger("leadflow.web")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 MAX_BODY_BYTES = 64 * 1024
-PUBLIC_API = {("POST", "/api/enquiries"), ("GET", "/api/health"), ("GET", "/api/config")}
-
-ENQUIRY_ACTION = re.compile(r"^/api/enquiries/(ENQ-[A-Z0-9]+)(?:/(review|response|reassign|retry-notification))?$")
-
-
-class ApiError(Exception):
-    def __init__(self, status, error, message, **extra):
-        super().__init__(message)
-        self.status, self.error, self.message, self.extra = status, error, message, extra
 
 
 def make_handler(engine, ops_token=""):
@@ -43,7 +26,6 @@ def make_handler(engine, ops_token=""):
         server_version = "leadflow"
         sys_version = ""
 
-        # ------------------------------------------------------------ helpers
         def log_message(self, fmt, *args):
             log.info("%s %s", self.address_string(), fmt % args)
 
@@ -95,93 +77,19 @@ def make_handler(engine, ops_token=""):
         def _dispatch(self, method):
             url = urlparse(self.path)
             path = url.path.rstrip("/") or "/"
+            if method == "GET" and path == "/":
+                return self._static("index.html")
+            if method == "GET" and path == "/ops":
+                return self._static("ops.html")
+            if method == "GET" and path.startswith("/static/"):
+                return self._static(path[len("/static/"):])
             try:
-                if method == "GET" and path == "/":
-                    return self._static("index.html")
-                if method == "GET" and path == "/ops":
-                    return self._static("ops.html")
-                if method == "GET" and path.startswith("/static/"):
-                    return self._static(path[len("/static/"):])
                 self._authorise(method, path)
-                status, body = self._route(method, path, parse_qs(url.query))
-                return self._send(status, body)
+                body = self._body() if method == "POST" else None
             except ApiError as exc:
                 return self._send(exc.status, {"error": exc.error, "message": exc.message, **exc.extra})
-            except NotFoundError as exc:
-                return self._send(404, {"error": "not_found", "message": str(exc)})
-            except ActionValidationError as exc:
-                return self._send(422, {"error": "invalid_input", "field": exc.field, "message": str(exc)})
-            except InvalidTransitionError as exc:
-                return self._send(409, {"error": "invalid_transition", "message": str(exc)})
-            except ConflictError:
-                return self._send(409, {"error": "conflict",
-                                        "message": "The enquiry was changed by someone else. Reload and try again."})
-            except StorageError as exc:
-                log.error("storage failure on %s %s: %s", method, path, exc)
-                return self._send(503, {"error": "storage_unavailable",
-                                        "message": "The change was NOT saved because storage is unavailable. "
-                                                   "It is safe to retry; retries will not create duplicates."})
-            except Exception:
-                log.exception("unhandled error on %s %s", method, path)
-                return self._send(500, {"error": "internal_error", "message": "Unexpected error. Nothing was confirmed."})
-
-        # ------------------------------------------------------------- routes
-        def _route(self, method, path, query):
-            if method == "GET" and path == "/api/health":
-                engine.repo.list(statuses=["__healthcheck__"])  # proves storage is readable
-                return 200, {"status": "ok", "config_version": engine.rules.version}
-            if method == "GET" and path == "/api/config":
-                return 200, engine.rules.public_view()
-            if method == "GET" and path == "/api/summary":
-                return 200, {"counts": engine.counts()}
-            if method == "POST" and path == "/api/sla/sweep":
-                flagged = engine.sweep_sla()
-                return 200, {"flagged": [e.id for e in flagged]}
-            if path == "/api/enquiries":
-                if method == "POST":
-                    return self._submit()
-                if method == "GET":
-                    view = (query.get("view") or ["all"])[0]
-                    return 200, {"view": view, "items": engine.list_view(view), "counts": engine.counts()}
-            m = ENQUIRY_ACTION.match(path)
-            if m:
-                enquiry_id, action = m.groups()
-                if method == "GET" and action is None:
-                    enquiry = engine.repo.get(enquiry_id)
-                    if enquiry is None:
-                        raise NotFoundError(f"enquiry {enquiry_id} not found")
-                    return 200, {"enquiry": engine.describe(enquiry), "history": engine.history(enquiry_id)}
-                if method == "POST" and action:
-                    return self._action(enquiry_id, action, self._body())
-            raise ApiError(404, "not_found", "Unknown endpoint.")
-
-        def _submit(self):
-            body = self._body()
-            if not isinstance(body, dict):
-                raise ApiError(400, "invalid_json", "Request body must be a JSON object.")
-            key = self.headers.get("Idempotency-Key") or body.pop("idempotency_key", None)
-            source = body.pop("source", None) or "api"
-            source = source if source in ("web_form", "api") else "api"
-            result = engine.submit(body, source=source, idempotency_key=key)
-            if result.outcome == "rejected":
-                return 422, {"outcome": "rejected", "message": result.message,
-                             "problems": result.problems, "steps": result.steps}
-            payload = {"outcome": result.outcome, "message": result.message, "steps": result.steps,
-                       "enquiry": engine.describe(result.enquiry)}
-            return (201 if result.outcome == "created" else 200), payload
-
-        def _action(self, enquiry_id, action, body):
-            actor = body.get("actor")
-            if action == "review":
-                enquiry = engine.start_review(enquiry_id, actor)
-            elif action == "response":
-                enquiry = engine.record_response(enquiry_id, actor, body.get("channel"), body.get("note", ""))
-            elif action == "reassign":
-                enquiry = engine.reassign(enquiry_id, body.get("owner_id"), actor, body.get("reason"))
-            else:
-                enquiry, step = engine.retry_notification(enquiry_id, actor)
-                return 200, {"enquiry": engine.describe(enquiry), "step": step}
-            return 200, {"enquiry": engine.describe(enquiry)}
+            status, payload = handle(engine, method, path, parse_qs(url.query), body, dict(self.headers.items()))
+            return self._send(status, payload)
 
         def do_GET(self):
             self._dispatch("GET")

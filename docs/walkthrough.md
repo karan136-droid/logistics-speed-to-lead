@@ -4,6 +4,10 @@ Two versions: a **five-minute walkthrough** (live or recorded, user flow plus ke
 
 ## Preparation (before recording)
 
+Easiest: use the live demo at https://karan136-droid.github.io/logistics-speed-to-lead/ . Click **Load sample data**, then use **Clock +2 h** whenever you want to show an SLA breach. **Reset demo** starts over. The steps below work the same on the demo and on a local server.
+
+Local alternative:
+
 ```bash
 rm -rf data/                      # clean slate
 python3 -m leadflow seed-demo     # synthetic enquiries: on-track, at-risk, overdue, reassigned, completed

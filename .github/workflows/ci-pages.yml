@@ -1,0 +1,63 @@
+# CI on every push/PR (tests + scenario evidence), and on main also builds the
+# server-less browser demo and publishes it to GitHub Pages.
+# One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
+name: CI and demo site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m leadflow check-config
+      - run: python -m unittest discover -s tests -t . -v
+      - run: python scripts/run_scenarios.py --out scenario-evidence.md
+
+  build-site:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch Pyodide runtime to self-host (MPL-2.0)
+        run: |
+          mkdir -p /tmp/pyodide && cd /tmp/pyodide
+          npm pack pyodide@0.27.2
+          tar xzf pyodide-0.27.2.tgz
+      - run: python scripts/build_site.py --pyodide /tmp/pyodide/package
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build-site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

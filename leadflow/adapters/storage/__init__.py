@@ -1,6 +1,6 @@
-"""Storage adapters implementing core.ports.EnquiryRepository."""
-from .memory import InMemoryRepository
-from .sqlite import SQLiteRepository
-from .fault_injection import FaultInjectingRepository
+"""Storage adapters implementing core.ports.EnquiryRepository.
 
-__all__ = ["InMemoryRepository", "SQLiteRepository", "FaultInjectingRepository"]
+Import the one you need from its module (memory, sqlite, google_sheets,
+fault_injection). Nothing is imported here so that environments without
+sqlite3 (e.g. the in-browser demo) or gspread can still use the others.
+"""

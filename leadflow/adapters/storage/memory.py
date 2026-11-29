@@ -69,6 +69,22 @@ class InMemoryRepository:
                      if statuses is None or e.status in statuses]
         return sorted(items, key=lambda e: e.received_at)
 
+    # -- snapshot support (used by the in-browser demo to persist state) --
+    def snapshot(self):
+        with self._lock:
+            return {"enquiries": [e.to_dict() for e in self._enquiries.values()],
+                    "events": [e.to_dict() for e in self._events]}
+
+    @classmethod
+    def from_snapshot(cls, data):
+        from ...core.models import Enquiry, Event
+        repo = cls()
+        for d in (data or {}).get("enquiries", []):
+            e = Enquiry.from_dict(d)
+            repo._enquiries[e.id] = e
+        repo._add_events(Event.from_dict(d) for d in (data or {}).get("events", []))
+        return repo
+
     def events(self, enquiry_id):
         with self._lock:
             return [copy.deepcopy(e) for e in self._events if e.enquiry_id == enquiry_id]

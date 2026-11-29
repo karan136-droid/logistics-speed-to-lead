@@ -1,0 +1,14 @@
+.demo-bar { background: #1d2433; color: #fff; padding: .55rem 1.25rem; font-size: .88rem; display: grid; gap: .4rem; }
+.demo-row { display: flex; flex-wrap: wrap; gap: .4rem .9rem; align-items: center; }
+.demo-muted { color: #c5ccd8; }
+.demo-clock { margin-left: auto; font-variant-numeric: tabular-nums; color: #ffe08a; }
+.demo-actions button { background: transparent; color: #fff; border: 1px solid #6c7891; padding: .3rem .65rem; font-size: .82rem; font-weight: 600; border-radius: 6px; }
+.demo-actions button:hover { border-color: #fff; }
+.demo-actions .demo-danger { border-color: #e7a19c; color: #ffd3cf; }
+.demo-panel { background: #2a3347; border-radius: 6px; padding: .6rem .75rem; display: grid; gap: .25rem; font-size: .82rem; max-height: 220px; overflow: auto; }
+.demo-overlay { position: fixed; inset: 0; background: rgba(245,246,248,.92); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.demo-card { background: #fff; border: 1px solid #dfe3ea; border-radius: 10px; padding: 1.5rem 1.75rem; display: grid; gap: .5rem; justify-items: center; text-align: center; max-width: 360px; }
+.demo-card span { color: #5d6677; font-size: .9rem; }
+.demo-spinner { width: 28px; height: 28px; border: 3px solid #dfe3ea; border-top-color: #1f5fbf; border-radius: 50%; animation: demo-spin 1s linear infinite; }
+@keyframes demo-spin { to { transform: rotate(360deg); } }
+@media (max-width: 600px) { .demo-clock { margin-left: 0; width: 100%; } .demo-bar { padding: .5rem .85rem; } }
