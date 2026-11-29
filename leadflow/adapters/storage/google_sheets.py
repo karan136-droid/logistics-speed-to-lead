@@ -133,7 +133,8 @@ class GoogleSheetsRepository:
 
     def _ensure_header(self, ws, columns):
         values = self._read(ws)
-        if not values:
+        # A blank worksheet comes back from the real API as [[]], not [].
+        if not any(any(cell for cell in row) for row in values):
             self._call(ws.append_rows, [columns], value_input_option="RAW")
         elif values[0][:len(columns)] != columns:
             raise StorageError(f"worksheet header does not match expected columns {columns}")

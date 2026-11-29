@@ -32,7 +32,7 @@ Ordered by priority. None of these are needed for the assessment; they are what 
 
 - Single process; in-process lock for check-then-write.
 - SQLite file on local disk; Google Sheets adapter is not transactional and reads whole worksheets (fine for a test sheet, not for volume).
-- Google Sheets adapter verified against a fake worksheet only; no live credentials were available.
+- Google Sheets: the free per-minute read quota is easy to hit; the adapter retries with backoff (seen in the live run), but a production store should not be a sheet.
 - Wall-clock SLA only.
 - Keyword classification is English, whole-word, and intentionally simple.
 - Dashboard auto-refreshes every 30 seconds rather than pushing updates.

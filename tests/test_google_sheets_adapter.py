@@ -61,6 +61,13 @@ class GoogleSheetsAdapterTests(unittest.TestCase):
         GoogleSheetsRepository(self.enq_ws, self.ev_ws, sleep=lambda s: None)
         self.assertEqual(sum(1 for r in self.enq_ws.rows if r[0] == "id"), 1)
 
+    def test_blank_worksheet_reported_as_empty_row_gets_header(self):
+        # The live Sheets API returns [[]] for a brand-new worksheet.
+        ws, ev = FakeWorksheet(), FakeWorksheet()
+        ws.get_all_values = lambda: [[]]
+        GoogleSheetsRepository(ws, ev, sleep=lambda s: None)
+        self.assertEqual(ws.rows[0][0], "id")
+
     def test_full_workflow_round_trip(self):
         e = self.engine.submit(d.CUSTOMS, idempotency_key="k").enquiry
         self.assertEqual(self.engine.submit(d.CUSTOMS, idempotency_key="k").outcome, "duplicate")

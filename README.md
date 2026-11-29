@@ -20,6 +20,7 @@ New enquiry → Validation → Service classification → Owner assignment → I
 | Improvements before production | [docs/production-readiness.md](docs/production-readiness.md) |
 | Handoff notes for the next developer | [HANDOFF.md](HANDOFF.md) |
 | Third-party libraries, licences, generated code | [THIRD_PARTY.md](THIRD_PARTY.md) |
+| Live test Google Sheet (written by the app) | https://docs.google.com/spreadsheets/d/1NYHvCHO-ySmfYQLC_KjACNRSA3tjGSFPRWZAkU6RKFw/edit?usp=sharing ([live check evidence](docs/sheets-live-evidence.md)) |
 | Demo video | _Add link here after recording_ (script in [docs/walkthrough.md](docs/walkthrough.md)) |
 
 ![Operations dashboard showing an overdue enquiry](docs/screenshots/ops-overdue-detail.png)
@@ -155,7 +156,7 @@ All are optional; defaults give a local SQLite setup. See [`.env.example`](.env.
 | Clock | System UTC clock | Tests and the scenario runner inject `FixedClock` to make SLA timing deterministic. |
 | Failure injection | Off | `SIMULATE_WRITE_FAILURES=N` or `FaultInjectingRepository` in tests. |
 
-The Google Sheets adapter is covered by tests against a fake worksheet (`tests/test_google_sheets_adapter.py`), including 429 retry, partial writes, permission errors and formula-injection safety. To verify against a real sheet, run `python3 scripts/sheets_live_check.py` with the two variables set; it runs the scenarios against the live sheet and writes `docs/sheets-live-evidence.md`.
+The Google Sheets adapter is covered by tests against a fake worksheet (`tests/test_google_sheets_adapter.py`), including 429 retry, partial writes, permission errors and formula-injection safety. It has also been run against a real Google Sheet (8/8 checks passed, including recovery from a real Sheets `429` read-quota error); see [docs/sheets-live-evidence.md](docs/sheets-live-evidence.md). To repeat the check, run `python3 scripts/sheets_live_check.py` with the two variables set; it runs the scenarios against the live sheet and writes `docs/sheets-live-evidence.md`.
 
 ---
 
@@ -327,7 +328,7 @@ Summary (full list with recommended fixes in [docs/production-readiness.md](docs
 - SLA is measured in wall-clock minutes; no business hours, holidays or time zones per desk.
 - Rejected (invalid) submissions are not stored, so there is no queue of incomplete enquiries to chase.
 - Keyword classification is simple and English-only by design (the brief asks for rules, not AI).
-- The Google Sheets adapter is tested against a fake, not yet against a live sheet, and is not transactional.
+- The Google Sheets adapter is not transactional and reads whole worksheets, so it suits a test sheet, not production volumes.
 - Config changes need a restart.
 
 ---
