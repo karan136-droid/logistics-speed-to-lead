@@ -59,6 +59,7 @@ class Rules:
     sla_warning_ratio: float
     notify_on_assignment: bool
     notify_on_sla_breach: bool
+    acknowledge_enquirer: bool = False
     raw: dict = field(default_factory=dict, compare=False, repr=False)
 
     def service(self, service_id):
@@ -198,6 +199,7 @@ def parse_rules(data):
         sla_warning_ratio=warning_ratio,
         notify_on_assignment=bool(notif.get("notify_owner_on_assignment", True)),
         notify_on_sla_breach=bool(notif.get("notify_on_sla_breach", True)),
+        acknowledge_enquirer=bool(notif.get("acknowledge_enquirer", False)),
         raw=data,
     )
 

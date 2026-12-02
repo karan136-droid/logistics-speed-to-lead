@@ -73,6 +73,7 @@
   },
   "notifications": {
     "notify_owner_on_assignment": true,
-    "notify_on_sla_breach": true
+    "notify_on_sla_breach": true,
+    "acknowledge_enquirer": false
   }
 }

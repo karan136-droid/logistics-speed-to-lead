@@ -12,7 +12,7 @@ New enquiry → Validation → Service classification → Owner assignment → I
 - **Honest status**: every response reports each workflow step as `ok`, `failed` or `skipped`. A failed step is never shown as successful.
 - **Synthetic data only** (`*.example.test` addresses, "Sample Contact A", "Example Importer Ltd").
 
-**Live demo (no install): https://karan136-droid.github.io/logistics-speed-to-lead/** — the real Python workflow runs in your browser (see [section 1.1](#11-live-browser-demo)).
+**Live demo (no install): https://karan136-droid.github.io/logistics-speed-to-lead/** — the form and dashboard talk to the deployed Python server, so each submission is written to the Google Sheet below, the enquirer gets a confirmation email and the assigned desk gets an alert. An offline sandbox with a time-travel clock is linked from the demo bar (see [section 1.1](#11-live-browser-demo)).
 
 | | |
 |---|---|
@@ -56,7 +56,11 @@ Optional: `cp .env.example .env` to change port, storage, notifier or token. Def
 
 ### 1.1 Live browser demo
 
-https://karan136-droid.github.io/logistics-speed-to-lead/ is a static GitHub Pages site built by `scripts/build_site.py` and deployed by `.github/workflows/ci-pages.yml` on every push to `main` (after the tests pass).
+https://karan136-droid.github.io/logistics-speed-to-lead/ is a static GitHub Pages site built by `scripts/build_site.py` and deployed by `.github/workflows/ci-pages.yml` on every push to `main` (after the tests pass). It has two parts:
+
+**Live system (site root).** When [`deploy/site.json`](deploy/site.json) has an `api_base`, the pages send their `/api/...` calls to the deployed server ([section 7.1](#71-free-live-demo-render--google-sheets--email)). Submissions go to the real Google Sheet, emails really go out, and after sending the form is replaced by a confirmation screen with the reference, the desk, the reply-by time and whether the confirmation email was sent. Free hosting sleeps when idle; the demo bar says so while it wakes, and `.github/workflows/keepalive.yml` pings it every 10 minutes.
+
+**Offline sandbox (`sandbox/`, or the site root when no `api_base` is set).**
 
 - It serves the same form and dashboard, and runs the **unmodified `leadflow` package** in the browser with [Pyodide](https://pyodide.org) (CPython compiled to WebAssembly). The pages' `/api/...` calls are answered by `leadflow.web.api.handle`, the same function the Python server uses.
 - Adapters differ only: in-memory storage saved to the visitor's `localStorage`, and a recording notifier (shown under **Internal notifications**). Each visitor has a private sandbox; nothing is sent anywhere.
@@ -151,9 +155,17 @@ All are optional; defaults give a local SQLite setup. See [`.env.example`](.env.
 | `SQLITE_PATH` | `data/leadflow.db` | SQLite database file (created automatically, git-ignored). |
 | `GOOGLE_SERVICE_ACCOUNT_FILE` | | Path to a Google service-account JSON key (**secret**, keep outside the repo). Sheets only. |
 | `GOOGLE_SHEET_ID` | | Spreadsheet id of the test sheet. Sheets only. |
-| `NOTIFIER` | `outbox` | `outbox` (local JSON-lines file) or `webhook`. |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | | The key file's JSON **contents**, for hosts without a persistent disk (**secret**). Used instead of the file when set. |
+| `NOTIFIER` | `outbox` | `outbox` (local JSON-lines file), `webhook`, or `email` (real emails, plus a local outbox copy). |
 | `NOTIFICATION_OUTBOX_PATH` | `data/notifications.jsonl` | Outbox file for internal notifications. |
 | `INTERNAL_WEBHOOK_URL` | | Internal team-chat incoming webhook (**secret**). Webhook only. |
+| `EMAIL_TRANSPORT` | `apps_script` | Email only. `apps_script` (HTTPS relay, [`deploy/apps_script_mailer.gs`](deploy/apps_script_mailer.gs); works where SMTP is blocked) or `smtp`. |
+| `EMAIL_RELAY_URL`, `EMAIL_RELAY_SECRET` | | Apps Script web-app URL and shared secret (**secret**). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` | `587` | SMTP with STARTTLS (password is **secret**). |
+| `EMAIL_REPLY_TO` | | Reply-to address on the customer confirmation. |
+| `INTERNAL_EMAIL_OVERRIDE` | | Demo: send every desk alert to this inbox (owners in `rules.json` use placeholder addresses). The intended desk stays in the subject. |
+| `ACKNOWLEDGE_ENQUIRER` | | `true`/`false` overrides `notifications.acknowledge_enquirer` (confirmation email to the enquirer, off by default). |
+| `CORS_ORIGINS` | | Comma-separated browser origins allowed to call the API (e.g. `https://<user>.github.io`). |
 | `OPS_API_TOKEN` | | When set, operations endpoints require `Authorization: Bearer <token>`; the dashboard asks for it. Intake, health and config stay public. |
 | `SLA_SWEEP_SECONDS` | `60` | Background SLA check interval; `0` disables it (then run `python -m leadflow sweep` on a schedule). |
 | `WRITE_RETRY_ATTEMPTS` | `3` | Attempts per storage write before reporting failure. |
@@ -165,7 +177,7 @@ All are optional; defaults give a local SQLite setup. See [`.env.example`](.env.
 | Concern | Default (mock, no accounts) | Real provider |
 |---|---|---|
 | Storage | SQLite file `data/leadflow.db` | Google Sheets: `pip install -r requirements-sheets.txt`, create a test spreadsheet, create a service account in a Google Cloud project, share the sheet with the service-account email (Editor), set `STORAGE_BACKEND=google_sheets`, `GOOGLE_SERVICE_ACCOUNT_FILE`, `GOOGLE_SHEET_ID`. Worksheets `enquiries` and `events` are created with headers on first run. Google Sheets API usage at this scale is free; no paid infrastructure needed. |
-| Notifications | Outbox file `data/notifications.jsonl` | `NOTIFIER=webhook` + `INTERNAL_WEBHOOK_URL` (any endpoint accepting `{"text": "..."}`, e.g. a Slack or Google Chat incoming webhook). Internal recipients only. |
+| Notifications | Outbox file `data/notifications.jsonl` | `NOTIFIER=webhook` + `INTERNAL_WEBHOOK_URL` (any endpoint accepting `{"text": "..."}`, e.g. a Slack or Google Chat incoming webhook), or `NOTIFIER=email` with the Apps Script relay or SMTP. Desk alerts carry the customer's details and use the customer as reply-to. The optional enquirer confirmation contains only the reference, service and reply-by time. |
 | Clock | System UTC clock | Tests and the scenario runner inject `FixedClock` to make SLA timing deterministic. |
 | Failure injection | Off | `SIMULATE_WRITE_FAILURES=N` or `FaultInjectingRepository` in tests. |
 
@@ -320,6 +332,17 @@ User=leadflow
 WantedBy=multi-user.target
 ```
 
+### 7.1 Free live demo (Render + Google Sheets + email)
+
+[`render.yaml`](render.yaml) describes the demo server as a Render free web service: Google Sheets storage, email notifications through the Apps Script relay, the enquirer confirmation on, CORS for the Pages site and a generated `OPS_API_TOKEN`.
+
+1. **Mail relay:** create an Apps Script project from [`deploy/apps_script_mailer.gs`](deploy/apps_script_mailer.gs) in the Google account that should send mail, set the `RELAY_SECRET` script property, deploy it as a web app (execute as me, anyone can access) and copy the `/exec` URL.
+2. **Server:** Render dashboard, New, Blueprint, choose this repository. Fill in the secret values when asked: `GOOGLE_SERVICE_ACCOUNT_JSON` (paste the key file's contents), `EMAIL_RELAY_URL`, `EMAIL_RELAY_SECRET`, `INTERNAL_EMAIL_OVERRIDE`.
+3. **Site:** put the service URL in `deploy/site.json` as `api_base` and push. CI rebuilds the Pages site in live mode.
+4. The operations page asks for the token: copy `OPS_API_TOKEN` from the Render dashboard (Environment).
+
+Render's free tier sleeps after about 15 idle minutes and wakes on the next request (up to a minute). Its disk is temporary, which is why storage is the Google Sheet and the key is an environment variable.
+
 ## 8. Rollback
 
 The schema is created with `CREATE TABLE IF NOT EXISTS` and this release has no migrations, so code rollback is safe.
@@ -347,6 +370,7 @@ Summary (full list with recommended fixes in [docs/production-readiness.md](docs
 - Keyword classification is simple and English-only by design (the brief asks for rules, not AI).
 - The Google Sheets adapter is not transactional and reads whole worksheets, so it suits a test sheet, not production volumes.
 - Config changes need a restart.
+- The confirmation email is plain text and sent once per enquiry. A failed send is shown on the confirmation screen and audited (`acknowledgement_failed`), but it is not retried automatically.
 
 ---
 

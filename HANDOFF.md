@@ -25,6 +25,8 @@ No dependencies. Data lives in `data/` (git-ignored): `leadflow.db` (SQLite) and
 | Force an SLA check | **Run SLA check now** (the server also checks every `SLA_SWEEP_SECONDS`). |
 | Inspect raw data | `sqlite3 data/leadflow.db "select id,status,service,owner_id,sla_due_at from enquiries"`; audit trail in `events`. |
 | Health check | `curl http://127.0.0.1:8000/api/health` |
+| Live demo server | Render dashboard (service `logistics-speed-to-lead`): logs, secrets, redeploy. Setup in README section 7.1. Emails send from the Google account that owns the Apps Script relay (MailApp daily quota applies). |
+| Confirmation email not sent | The confirmation screen says so and the audit trail has `acknowledgement_failed`. Check Render logs and the Apps Script executions page, then contact the customer manually. |
 
 ## 3. Change business rules
 
@@ -44,7 +46,7 @@ Invariants to preserve:
 2. Every repository write must stay idempotent (create by id; update by version + first event id).
 3. Every operator action needs an `actor` and writes an event.
 4. Overdue is derived from the clock, never stored.
-5. No customer-facing messages are sent automatically.
+5. The only automatic customer-facing message is the optional confirmation email (`acknowledge_enquirer`, off by default, on for the live demo). It states only the reference, service and reply-by time. Anything else to customers is sent by a person.
 
 ## 5. Troubleshooting
 

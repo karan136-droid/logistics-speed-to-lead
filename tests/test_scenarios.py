@@ -30,7 +30,8 @@ class ScenarioMixin:
         self.assertEqual(e.status, Status.ASSIGNED)
         self.assertEqual(e.sla_minutes, 60)
         self.assertEqual(e.notification_status, "sent")
-        self.assertTrue(all(s["status"] == "ok" for s in r.steps.values()))
+        self.assertTrue(all(s["status"] in ("ok", "skipped") for s in r.steps.values()))
+        self.assertEqual(r.steps["owner_notified"]["status"], "ok")
         # stored accurately
         self.assertEqual(e.email, d.CUSTOMS["email"])
         self.assertEqual(e.phone, "+15550100001")

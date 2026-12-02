@@ -139,3 +139,23 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   h1 { font-size: 1.1rem; }
   .topbar nav a { margin-left: .6rem; font-size: .9rem; }
 }
+
+/* Confirmation screen shown in place of the form after a successful send */
+.confirm { background: var(--panel); border: 1px solid #b7dfc6; border-top: 6px solid #1f8a4c;
+  border-radius: var(--radius); padding: 2rem 1.5rem; text-align: center; outline: none; }
+.confirm.warn { border-color: #f0d79a; border-top-color: #c58a00; }
+.confirm-icon { width: 64px; height: 64px; margin: 0 auto .75rem; border-radius: 50%; display: grid;
+  place-items: center; font-size: 2.2rem; font-weight: 700; color: #fff; background: #1f8a4c; }
+.confirm.warn .confirm-icon { background: #c58a00; }
+.confirm h2 { margin: .25rem 0 .5rem; font-size: 1.5rem; }
+.confirm-intro { color: var(--muted); max-width: 34rem; margin: 0 auto 1.25rem; }
+.confirm-facts { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; text-align: left;
+  max-width: 30rem; margin: 0 auto 1rem; }
+.confirm-facts dt { color: var(--muted); }
+.confirm-facts dd { margin: 0; font-weight: 600; }
+.confirm-facts dd.ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.1rem; }
+.confirm-facts dd.warn-text { color: #8a5a00; font-weight: 500; }
+.confirm details { text-align: left; max-width: 30rem; margin: 0 auto 1rem; }
+.confirm .actions-row { justify-content: center; }
+form[hidden] { display: none; }
+#result { scroll-margin-top: 5rem; }

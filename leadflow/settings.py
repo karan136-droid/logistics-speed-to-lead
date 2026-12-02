@@ -3,6 +3,7 @@
 This is the only module that knows which adapters exist. Every environment
 variable is documented in .env.example and the README.
 """
+import dataclasses
 import logging
 import os
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ class Settings:
     sqlite_path: str
     google_service_account_file: str
     google_sheet_id: str
+    google_service_account_json: str
     notifier: str
     outbox_path: str
     internal_webhook_url: str
@@ -45,6 +47,18 @@ class Settings:
     retry_attempts: int
     simulate_write_failures: int
     log_level: str
+    cors_origins: tuple = ()
+    email_transport: str = "apps_script"
+    email_relay_url: str = ""
+    email_relay_secret: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    email_from: str = ""
+    email_reply_to: str = ""
+    internal_email_override: str = ""
+    acknowledge_enquirer: str = ""
 
     @classmethod
     def from_env(cls, env_file=None):
@@ -62,6 +76,7 @@ class Settings:
             sqlite_path=path(e("SQLITE_PATH", "data/leadflow.db")),
             google_service_account_file=e("GOOGLE_SERVICE_ACCOUNT_FILE", ""),
             google_sheet_id=e("GOOGLE_SHEET_ID", ""),
+            google_service_account_json=e("GOOGLE_SERVICE_ACCOUNT_JSON", ""),
             notifier=e("NOTIFIER", "outbox").lower(),
             outbox_path=path(e("NOTIFICATION_OUTBOX_PATH", "data/notifications.jsonl")),
             internal_webhook_url=e("INTERNAL_WEBHOOK_URL", ""),
@@ -70,6 +85,18 @@ class Settings:
             retry_attempts=int(e("WRITE_RETRY_ATTEMPTS", "3")),
             simulate_write_failures=int(e("SIMULATE_WRITE_FAILURES", "0")),
             log_level=e("LOG_LEVEL", "INFO").upper(),
+            cors_origins=tuple(o.strip().rstrip("/") for o in e("CORS_ORIGINS", "").split(",") if o.strip()),
+            email_transport=e("EMAIL_TRANSPORT", "apps_script").lower(),
+            email_relay_url=e("EMAIL_RELAY_URL", ""),
+            email_relay_secret=e("EMAIL_RELAY_SECRET", ""),
+            smtp_host=e("SMTP_HOST", ""),
+            smtp_port=int(e("SMTP_PORT", "587")),
+            smtp_username=e("SMTP_USERNAME", ""),
+            smtp_password=e("SMTP_PASSWORD", ""),
+            email_from=e("EMAIL_FROM", ""),
+            email_reply_to=e("EMAIL_REPLY_TO", ""),
+            internal_email_override=e("INTERNAL_EMAIL_OVERRIDE", ""),
+            acknowledge_enquirer=e("ACKNOWLEDGE_ENQUIRER", "").strip().lower(),
         )
 
 
@@ -80,7 +107,8 @@ def build_repository(settings):
     elif settings.storage_backend == "google_sheets":
         from .adapters.storage.google_sheets import GoogleSheetsRepository
         repo = GoogleSheetsRepository.from_settings(settings.google_service_account_file,
-                                                    settings.google_sheet_id)
+                                                    settings.google_sheet_id,
+                                                    service_account_json=settings.google_service_account_json)
     else:
         raise ValueError(f"Unknown STORAGE_BACKEND {settings.storage_backend!r} (use sqlite or google_sheets)")
     if settings.simulate_write_failures:
@@ -98,11 +126,27 @@ def build_notifier(settings):
     if settings.notifier == "webhook":
         from .adapters.notify.webhook import WebhookNotifier
         return WebhookNotifier(settings.internal_webhook_url)
-    raise ValueError(f"Unknown NOTIFIER {settings.notifier!r} (use outbox or webhook)")
+    if settings.notifier == "email":
+        from .adapters.notify.email import (AppsScriptTransport, EmailNotifier, FanOutNotifier,
+                                            SmtpTransport)
+        from .adapters.notify.outbox import OutboxFileNotifier
+        if settings.email_transport == "apps_script":
+            transport = AppsScriptTransport(settings.email_relay_url, settings.email_relay_secret)
+        elif settings.email_transport == "smtp":
+            transport = SmtpTransport(settings.smtp_host, settings.smtp_port, settings.smtp_username,
+                                      settings.smtp_password, settings.email_from)
+        else:
+            raise ValueError(f"Unknown EMAIL_TRANSPORT {settings.email_transport!r} (use apps_script or smtp)")
+        email = EmailNotifier(transport, settings.internal_email_override, settings.email_reply_to)
+        return FanOutNotifier(email, OutboxFileNotifier(settings.outbox_path))
+    raise ValueError(f"Unknown NOTIFIER {settings.notifier!r} (use outbox, webhook or email)")
 
 
 def build_engine(settings, clock=None):
     rules = load_rules(settings.rules_path)
+    if settings.acknowledge_enquirer in ("true", "1", "yes", "false", "0", "no"):
+        # Deployment-level override of notifications.acknowledge_enquirer.
+        rules = dataclasses.replace(rules, acknowledge_enquirer=settings.acknowledge_enquirer in ("true", "1", "yes"))
     kwargs = {"retry_policy": RetryPolicy(attempts=max(1, settings.retry_attempts))}
     if clock is not None:
         kwargs["clock"] = clock

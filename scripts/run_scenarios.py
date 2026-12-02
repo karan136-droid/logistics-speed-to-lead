@@ -116,7 +116,8 @@ class Runner:
         self.check("classified as customs", e["service"] == "customs")
         self.check("assigned to customs-desk by rule customs-all", (e["owner_id"], e["assignment_rule"]) == ("customs-desk", "customs-all"))
         self.check("60-minute SLA from config, due 10:00Z", e["sla"]["due_at"] == "2026-01-05T10:00:00Z")
-        self.check("every workflow step reported ok", all(v["status"] == "ok" for v in body["steps"].values()))
+        self.check("no workflow step failed (each is ok or explicitly skipped)",
+                   all(v["status"] in ("ok", "skipped") for v in body["steps"].values()))
         self.check("exactly one row stored", self.db_count("SELECT COUNT(*) FROM enquiries WHERE id=?", (e["id"],)) == 1)
         self.s1_id = e["id"]
 

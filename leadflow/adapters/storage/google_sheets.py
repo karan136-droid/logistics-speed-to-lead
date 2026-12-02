@@ -88,14 +88,24 @@ class GoogleSheetsRepository:
         self._ensure_header(self.events_ws, EVENT_COLUMNS)
 
     @classmethod
-    def from_settings(cls, service_account_file, spreadsheet_id):
+    def from_settings(cls, service_account_file, spreadsheet_id, service_account_json=""):
         try:
             import gspread  # optional dependency
         except ImportError as exc:
             raise StorageError("STORAGE_BACKEND=google_sheets needs `pip install -r requirements-sheets.txt`") from exc
-        if not service_account_file or not spreadsheet_id:
-            raise StorageError("Set GOOGLE_SERVICE_ACCOUNT_FILE and GOOGLE_SHEET_ID for the Sheets backend")
-        client = gspread.service_account(filename=service_account_file)
+        if not (service_account_file or service_account_json) or not spreadsheet_id:
+            raise StorageError("Set GOOGLE_SHEET_ID and either GOOGLE_SERVICE_ACCOUNT_FILE or "
+                               "GOOGLE_SERVICE_ACCOUNT_JSON for the Sheets backend")
+        if service_account_json:
+            # Hosts with no persistent disk keep the key's contents in a
+            # secret environment variable instead of a file.
+            try:
+                info = json.loads(service_account_json)
+            except json.JSONDecodeError as exc:
+                raise StorageError("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON") from exc
+            client = gspread.service_account_from_dict(info)
+        else:
+            client = gspread.service_account(filename=service_account_file)
         sheet = client.open_by_key(spreadsheet_id)
 
         def worksheet(title, cols):

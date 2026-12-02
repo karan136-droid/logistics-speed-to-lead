@@ -1,0 +1,43 @@
+# Render Blueprint: the live demo server (free web service).
+# Render dashboard -> New -> Blueprint -> pick this repository.
+# Values marked sync: false are secrets: Render asks for them once and keeps
+# them out of the repository.
+services:
+  - type: web
+    name: logistics-speed-to-lead
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-sheets.txt
+    startCommand: python -m leadflow serve
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: HOST
+        value: 0.0.0.0
+      - key: STORAGE_BACKEND
+        value: google_sheets
+      - key: GOOGLE_SHEET_ID
+        value: 1NYHvCHO-ySmfYQLC_KjACNRSA3tjGSFPRWZAkU6RKFw
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON   # paste the whole service-account key JSON
+        sync: false
+      - key: NOTIFIER
+        value: email
+      - key: EMAIL_TRANSPORT
+        value: apps_script
+      - key: EMAIL_RELAY_URL               # Apps Script web app /exec URL
+        sync: false
+      - key: EMAIL_RELAY_SECRET            # same value as RELAY_SECRET in the script
+        sync: false
+      - key: INTERNAL_EMAIL_OVERRIDE       # demo inbox that receives every desk alert
+        sync: false
+      - key: ACKNOWLEDGE_ENQUIRER
+        value: "true"
+      - key: OPS_API_TOKEN                 # protects the operations API on the public internet
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://karan136-droid.github.io
+      - key: NOTIFICATION_OUTBOX_PATH
+        value: /tmp/notifications.jsonl
+      - key: SLA_SWEEP_SECONDS
+        value: "60"

@@ -1,8 +1,8 @@
 """Notification adapters implementing core.ports.Notifier.
 
-All notifications are INTERNAL (to the assigned owner / ops team). The brief
-rules out automatic customer-facing messages, so no adapter ever contacts the
-enquirer.
+Internal alerts go to the assigned owner or ops team. A confirmation to the
+enquirer is sent only when notifications.acknowledge_enquirer is true in
+config/rules.json (off by default).
 """
 from .outbox import OutboxFileNotifier
 from .memory import RecordingNotifier

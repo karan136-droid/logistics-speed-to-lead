@@ -35,6 +35,8 @@ class EventType:
     REASSIGNED = "reassigned"
     RESPONSE_RECORDED = "response_recorded"
     SLA_BREACHED = "sla_breached"
+    ENQUIRER_ACKNOWLEDGED = "enquirer_acknowledged"
+    ACKNOWLEDGEMENT_FAILED = "acknowledgement_failed"
 
 
 @dataclass

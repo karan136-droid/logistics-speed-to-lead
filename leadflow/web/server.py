@@ -21,7 +21,9 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 MAX_BODY_BYTES = 64 * 1024
 
 
-def make_handler(engine, ops_token=""):
+def make_handler(engine, ops_token="", cors_origins=()):
+    allowed_origins = {o.rstrip("/") for o in cors_origins}
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "leadflow"
         sys_version = ""
@@ -39,8 +41,26 @@ def make_handler(engine, ops_token=""):
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'")
             self.send_header("Cache-Control", "no-store")
+            self._cors_headers()
             self.end_headers()
             self.wfile.write(data)
+
+        def _cors_headers(self):
+            # Lets the static site (e.g. GitHub Pages) call this API from the
+            # browser. Only origins listed in CORS_ORIGINS are allowed.
+            origin = (self.headers.get("Origin") or "").rstrip("/")
+            if origin and origin in allowed_origins:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key, Authorization")
+                self.send_header("Access-Control-Max-Age", "600")
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self._cors_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def _body(self):
             length = int(self.headers.get("Content-Length") or 0)
@@ -121,8 +141,8 @@ class SlaSweeper(threading.Thread):
         self._stop.set()
 
 
-def serve(engine, host, port, ops_token="", sweep_seconds=60):
-    httpd = ThreadingHTTPServer((host, port), make_handler(engine, ops_token))
+def serve(engine, host, port, ops_token="", sweep_seconds=60, cors_origins=()):
+    httpd = ThreadingHTTPServer((host, port), make_handler(engine, ops_token, cors_origins))
     sweeper = SlaSweeper(engine, sweep_seconds) if sweep_seconds > 0 else None
     if sweeper:
         sweeper.start()

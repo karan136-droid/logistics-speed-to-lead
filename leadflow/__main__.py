@@ -78,7 +78,8 @@ def main(argv=None):
     if settings.host not in ("127.0.0.1", "localhost") and not settings.ops_api_token:
         logging.getLogger("leadflow").warning(
             "Listening on %s without OPS_API_TOKEN: the operations API is open to your network.", settings.host)
-    serve(engine, settings.host, settings.port, settings.ops_api_token, settings.sla_sweep_seconds)
+    serve(engine, settings.host, settings.port, settings.ops_api_token, settings.sla_sweep_seconds,
+          settings.cors_origins)
     return 0
 
 

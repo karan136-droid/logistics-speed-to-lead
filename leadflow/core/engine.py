@@ -176,6 +176,7 @@ class WorkflowEngine:
         }
         stored, steps["assigned"] = self._auto_assign(stored)
         stored, steps["owner_notified"] = self._notify_assignment(stored, SYSTEM_ACTOR)
+        stored, steps["enquirer_acknowledged"] = self._acknowledge_enquirer(stored)
 
         message = "Enquiry received."
         if steps["assigned"]["status"] != "ok":
@@ -247,6 +248,34 @@ class WorkflowEngine:
         except StorageError as exc:
             log.error("could not record notification outcome for %s: %s", enquiry.id, exc)
             step = StepResult("failed", f"{step.detail}; outcome not recorded: {exc}")
+        return enquiry, step.to_dict()
+
+    def _acknowledge_enquirer(self, enquiry):
+        """Optional acknowledgement to the enquirer (config: notifications.acknowledge_enquirer).
+
+        Off by default because the brief rules out automatic customer-facing
+        messages; it only confirms receipt and the reference number, never
+        quotes or commitments. The outcome is recorded honestly as an event.
+        """
+        if not self.rules.acknowledge_enquirer:
+            return enquiry, StepResult("skipped", "enquirer acknowledgement disabled in config").to_dict()
+        now = self._now()
+        recipient = {"id": "enquirer", "display_name": enquiry.contact_name, "email": enquiry.email}
+        try:
+            self.notifier.notify("acknowledgement", enquiry, recipient, {})
+            event = self._event(enquiry.id, EventType.ENQUIRER_ACKNOWLEDGED, SYSTEM_ACTOR, now, to=enquiry.email)
+            step = StepResult("ok", f"confirmation sent to {enquiry.email}")
+        except NotificationError as exc:
+            event = self._event(enquiry.id, EventType.ACKNOWLEDGEMENT_FAILED, SYSTEM_ACTOR, now,
+                                to=enquiry.email, error=str(exc)[:500])
+            step = StepResult("failed", f"confirmation email not sent: {exc}")
+        try:
+            with self._lock:
+                current = self._load(enquiry.id)
+                enquiry = self._save_update(current, {}, [event], now)
+        except StorageError as exc:
+            log.error("could not record acknowledgement outcome for %s: %s", enquiry.id, exc)
+            step = StepResult(step.status, f"{step.detail}; outcome not recorded: {exc}")
         return enquiry, step.to_dict()
 
     # --------------------------------------------------------- operator actions
