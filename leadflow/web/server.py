@@ -117,6 +117,12 @@ def make_handler(engine, ops_token="", cors_origins=()):
         def do_POST(self):
             self._dispatch("POST")
 
+        def do_HEAD(self):
+            # Uptime checks (e.g. the hosting platform) probe with HEAD.
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
     return Handler
 
 
