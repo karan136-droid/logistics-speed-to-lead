@@ -1,5 +1,5 @@
 {
   "_comment": "Read by scripts/build_site.py. Leave api_base empty to publish only the in-browser sandbox.",
-  "api_base": "",
+  "api_base": "https://logistics-speed-to-lead.onrender.com",
   "sheet_url": "https://docs.google.com/spreadsheets/d/1NYHvCHO-ySmfYQLC_KjACNRSA3tjGSFPRWZAkU6RKFw/edit?usp=sharing"
 }

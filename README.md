@@ -29,6 +29,8 @@ New enquiry → Validation → Service classification → Owner assignment → I
 
 ---
 
+Live server: https://logistics-speed-to-lead.onrender.com (form at `/`, operations at `/ops`).
+
 ## 1. Quick start (local, about 2 minutes)
 
 Requirements: **Python 3.10 or newer**. Nothing to install.
